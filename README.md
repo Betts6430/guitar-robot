@@ -1,7 +1,7 @@
 Go to https://betts6430.github.io/guitar-robot/ to check the sim out
 
 
-# guitarbot
+# guitar-robot
 
 Robot guitar, Phase 1: play chord charts with a stationary solenoid grid
 and a pick hand. Runs on a Raspberry Pi 5.
