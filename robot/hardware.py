@@ -30,17 +30,19 @@ class PiHardware:
 
     def __init__(self, pin_map):
         from gpiozero import DigitalOutputDevice   # only installed on the Pi
-        # TODO: make one DigitalOutputDevice per pin in pin_map and keep them
-        # in a dict, e.g. self.solenoids[(string, fret)]
+        self.solenoids = {}
+        for position, pin in pin_map.items():
+            self.solenoids[position] = DigitalOutputDevice(pin)
 
     def press(self, string, fret):
-        pass   # TODO: turn that solenoid on
+        self.solenoids[(string, fret)].on()
 
     def release(self, string, fret):
-        pass   # TODO: turn it off
+        self.solenoids[(string, fret)].off()
 
     def strum(self, direction, low, high):
         print("strum", direction, low, high)   # TODO: move the pick servo
 
     def all_off(self):
-        pass   # TODO: turn every solenoid off
+        for solenoid in self.solenoids.values():
+            solenoid.off()

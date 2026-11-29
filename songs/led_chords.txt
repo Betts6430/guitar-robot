@@ -1,0 +1,5 @@
+title: LED chord test
+tempo: 60
+beats_per_bar: 2
+pattern: D .
+| Em | Am | Em | Am |

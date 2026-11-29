@@ -11,5 +11,8 @@ GRID_FRETS = (1, 2, 3, 4)   # the stationary grid covers frets 1-4
 # Strings: 0 = low E, 1 = A, 2 = D, 3 = G, 4 = B, 5 = high e.
 # Add a line each time you wire a solenoid.
 PIN_MAP = {
-    (2, 2): 23,   # D string, fret 2 -> GPIO23 (pin 16), the bench test solenoid
+    (1, 2): 24,   # A string, fret 2 -> GPIO24 (pin 18)
+    (2, 2): 23,   # D string, fret 2 -> GPIO23 (pin 16)
+    (3, 2): 17,   # G string, fret 2 -> GPIO17 (pin 11)
+    (4, 1): 27,   # B string, fret 1 -> GPIO27 (pin 13)
 }

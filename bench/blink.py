@@ -1,7 +1,7 @@
 from gpiozero import LED
 from time import sleep
 
-led = LED(23)  # GPIO17 = physical pin 11
+led = LED(23)  # GPIO23
 
 for i in range(10):
     led.on()
