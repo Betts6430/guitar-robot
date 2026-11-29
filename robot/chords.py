@@ -18,4 +18,16 @@ CHORDS = {
     "G7": (3, 2, 0, 0, 0, 1),
     "F":  (1, 3, 3, 2, 1, 1),
     "Bm": (X, 2, 4, 4, 3, 2),
+
+    # Wonderwall: ring and pinky stay on fret 3 of B and high e
+    "Em7":      (0, 2, 2, 0, 3, 3),
+    "G-anchor": (3, 2, 0, 0, 3, 3),   # G played Wonderwall-style
+    "Dsus4":    (X, X, 0, 2, 3, 3),
+    "A7sus4":   (X, 0, 2, 0, 3, 3),
+    "Cadd9":    (X, 3, 2, 0, 3, 3),
+
+    # Zombie, closer to the record (fit the same 7 solenoids)
+    "Cmaj7":    (X, 3, 2, 0, 0, 0),
+    "G6":       (3, 2, 0, 0, 0, 0),
+    "Dsus2":    (X, X, 0, 2, 3, 0),
 }

@@ -1,0 +1,33 @@
+# Wonderwall (Oasis)
+# Capo 2
+
+title: Wonderwall
+tempo: 87
+beats_per_bar: 4
+# 16 steps = sixteenth notes. If the pick hand can't keep up, use: D . D U . U D U
+pattern: D . D . D . D U . U D . D U D U
+
+# Intro
+| Em7 | G-anchor | Dsus4 | A7sus4 |
+| Em7 | G-anchor | Dsus4 | A7sus4 |
+
+# Verse
+| Em7 | G-anchor | Dsus4 | A7sus4 |
+| Em7 | G-anchor | Dsus4 | A7sus4 |
+| Em7 | G-anchor | Dsus4 | A7sus4 |
+| Em7 | G-anchor | Dsus4 | A7sus4 |
+
+# Pre-chorus
+| Cadd9 | Dsus4 | Em7 | Em7 |
+| Cadd9 | Dsus4 | Em7 | Em7 |
+| Cadd9 | Dsus4 | Em7 | Em7 |
+| Cadd9 | Dsus4 | A7sus4 | A7sus4 |
+
+# Chorus
+| Cadd9 | Em7 | G-anchor | Em7 |
+| Cadd9 | Em7 | G-anchor | Em7 |
+| Cadd9 | Em7 | G-anchor | Em7 |
+| Cadd9 | Em7 | G-anchor | A7sus4 |
+
+# Ending
+| Em7 |

@@ -1,0 +1,28 @@
+# Zombie (The Cranberries)
+# No capo. The whole song is one four-chord cycle: Em, Cmaj7, G6, D.
+# Dsus2 stands in for D because it fits the same 7 solenoids as Wonderwall
+
+title: Zombie
+tempo: 84
+beats_per_bar: 4
+# 8 steps = eighth notes. For a heavier chorus feel try: D . D . D . D U
+pattern: D . D U . U D U
+
+# Intro
+| Em | Cmaj7 | G6 | Dsus2 |
+| Em | Cmaj7 | G6 | Dsus2 |
+
+# Verse
+| Em | Cmaj7 | G6 | Dsus2 |
+| Em | Cmaj7 | G6 | Dsus2 |
+| Em | Cmaj7 | G6 | Dsus2 |
+| Em | Cmaj7 | G6 | Dsus2 |
+
+# Chorus
+| Em | Cmaj7 | G6 | Dsus2 |
+| Em | Cmaj7 | G6 | Dsus2 |
+| Em | Cmaj7 | G6 | Dsus2 |
+| Em | Cmaj7 | G6 | Dsus2 |
+
+# Ending
+| Em |
