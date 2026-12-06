@@ -1,6 +1,6 @@
 # Zombie (The Cranberries)
-# No capo. The whole song is one four-chord cycle: Em, Cmaj7, G6, D.
-# Dsus2 stands in for D because it fits the same 7 solenoids as Wonderwall
+# No capo. The whole song is one four-chord cycle: Em, Cadd9, G-anchor, D.
+# Dsus4 stands in for D because it fits the same 7 solenoids as Wonderwall
 
 title: Zombie
 tempo: 84
@@ -9,20 +9,20 @@ beats_per_bar: 4
 pattern: D . D U . U D U
 
 # Intro
-| Em | Cmaj7 | G6 | Dsus2 |
-| Em | Cmaj7 | G6 | Dsus2 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
 
 # Verse
-| Em | Cmaj7 | G6 | Dsus2 |
-| Em | Cmaj7 | G6 | Dsus2 |
-| Em | Cmaj7 | G6 | Dsus2 |
-| Em | Cmaj7 | G6 | Dsus2 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
 
 # Chorus
-| Em | Cmaj7 | G6 | Dsus2 |
-| Em | Cmaj7 | G6 | Dsus2 |
-| Em | Cmaj7 | G6 | Dsus2 |
-| Em | Cmaj7 | G6 | Dsus2 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
+| Em7 | Cadd9 | G-anchor | Dsus4 |
 
 # Ending
-| Em |
+| Em7 |

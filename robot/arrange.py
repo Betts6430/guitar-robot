@@ -14,22 +14,31 @@ def positions_needed(frets):
     return positions
 
 
-def check_song(song, available):
+def check_song(song, available, clamped=frozenset()):
     """Raise ValueError if any chord needs a position that isn't in
     `available` (a set of (string, fret)). Name the chord in the message.
-    """
-    missing_chords = {}
 
+    `clamped` is the set of positions the felt holds down all the time.
+    They count as covered, and every chord must use them, because the felt
+    never lets go: a chord that wants B or high e open or at another fret
+    can't be played."""
+    missing_by_chord = {}
+    wrong_by_chord = {}
     for event in song["events"]:
         if event[1] == "shape":
             beat, kind, name, frets = event
-
-            missing = positions_needed(frets) - available
+            missing = positions_needed(frets) - available - clamped
             if missing:
-                missing_chords[name] = sorted(missing)
+                missing_by_chord[name] = sorted(missing)
+            wrong = sorted((string, fret) for string, fret in clamped if frets[string] != fret)
+            if wrong:
+                wrong_by_chord[name] = wrong
 
-    if missing_chords:
-        lines = [f"  {name} needs {missing}" for name, missing in missing_chords.items()]
+    if missing_by_chord:
+        lines = [f"  {name} needs {missing}" for name, missing in missing_by_chord.items()]
         raise ValueError("these chords need solenoids that aren't wired yet:\n" + "\n".join(lines))
-
+    if wrong_by_chord:
+        lines = [f"  {name} doesn't use {wrong}" for name, wrong in wrong_by_chord.items()]
+        raise ValueError("the felt holds these positions down, but these chords leave them out:\n"
+                         + "\n".join(lines))
 

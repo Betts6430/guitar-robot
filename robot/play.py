@@ -71,7 +71,7 @@ def main():
     else:
         available = set(config.PIN_MAP)
 
-    check_song(song, available)
+    check_song(song, set(config.PIN_MAP), config.CLAMPED)
     actions = schedule(song)
 
     if "--list" in args:
