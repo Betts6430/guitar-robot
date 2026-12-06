@@ -1,5 +1,6 @@
-"""The parts that move. Both classes have the same four methods,
-so play.py works with either one."""
+"""The parts that move. Both classes have the same five methods,
+so play.py works with either one. Every method returns at once:
+play.py's timeline must never wait on the hardware."""
 import time
 import threading
 
@@ -24,6 +25,9 @@ class DryRunHardware:
     def strum(self, direction, low, high):
         self.say(f"strum   {direction} strings {low}-{high}")
 
+    def ready(self, direction, low, high):
+        self.say(f"ready   {direction} strings {low}-{high} (lifted)")
+
     def all_off(self):
         self.say("all off")
 
@@ -32,15 +36,17 @@ class PiHardware:
     """Solenoids through MOSFETs on the GPIO pins, with hit-and-hold:
     full power for config.HIT_S to pull the plunger in, then
     config.HOLD_DUTY to keep it there with less heat and current.
-    Positions without a solenoid (the felt-clamped ones) are skipped."""
+    Positions without a solenoid (the felt-clamped ones) are skipped.
+    Strums go to the pick hand (robot/pick.py) when there is one."""
 
-    def __init__(self, pin_map):
+    def __init__(self, pin_map, pick=None):
         from gpiozero import PWMOutputDevice   # only installed on the Pi
         self.solenoids = {}
         for position, pin in pin_map.items():
             self.solenoids[position] = PWMOutputDevice(pin, frequency=config.PWM_HZ)
         self.timers = {}               # position -> timer that will drop it to hold
         self.lock = threading.Lock()   # press, release and the timers take turns
+        self.pick = pick               # a PickHand, or None to run the chord hand alone
 
     def press(self, string, fret):
         position = (string, fret)
@@ -74,7 +80,14 @@ class PiHardware:
             timer.cancel()
 
     def strum(self, direction, low, high):
-        print("strum", direction, low, high)   # TODO: move the pick servo
+        if self.pick is None:
+            print("strum", direction, low, high)
+        else:
+            self.pick.strum(direction, low, high)
+
+    def ready(self, direction, low, high):
+        if self.pick is not None:
+            self.pick.ready(direction, low, high)
 
     def all_off(self):
         with self.lock:
@@ -82,3 +95,5 @@ class PiHardware:
                 self._cancel(position)
             for solenoid in self.solenoids.values():
                 solenoid.off()
+        if self.pick is not None:
+            self.pick.stop()           # motor stopped, pick lifted clear

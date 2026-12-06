@@ -3,7 +3,9 @@
 
 Needs `dtoverlay=pwm` in /boot/firmware/config.txt (GPIO 18 = pwmchip0, channel 2).
 Type an angle (-90..90) and press Enter; blank shows the current one;
-q quits, centres the servo and releases it. Run without sudo.
+q quits, centres the servo and releases it.
+
+Run from the repo root, without sudo:  python -m bench.servo_test
 """
 import time
 from robot.hwservo import HwServo
@@ -33,4 +35,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main()

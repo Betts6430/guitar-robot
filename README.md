@@ -9,50 +9,65 @@ and a pick hand. Runs on a Raspberry Pi 5.
 ## How it fits together
 
 ```
-songs/demo.txt --parse--> Song (events) --arrange--> checked --schedule--> Actions --play--> hardware
+songs/wonderwall.txt --parse--> Song (events) --arrange--> checked --schedule--> Actions --play--> hardware
 ```
 
 | File | Stage | Status |
 | --- | --- | --- |
-| `robot/events.py` | The event format every stage shares | Done |
-| `robot/config.py` | Timings, grid frets, GPIO pin map | Done, numbers to tune |
-| `robot/chords.py` | Chord name -> frets | Done, add your own |
-| `robot/parse.py` | Chord chart text -> events | **Yours** |
-| `robot/arrange.py` | Check every chord fits the wired grid | **Yours** |
-| `robot/schedule.py` | Events in beats -> actions in seconds | **Yours** (`Action` given) |
-| `robot/play.py` | Command line + timing loop | Glue done, **`run_timeline` yours** |
-| `robot/hardware.py` | Dry-run and real backends | Dry run done, **`PiHardware` yours** |
-| `tests/` | Checks the rules in each file's docstring | Done |
+| `robot/config.py` | Timings, GPIO pins, pick settings you choose | Done, numbers to tune |
+| `robot/chords.py` | Chord name -> frets | Done |
+| `robot/parse.py` | Chord chart text -> events | Done |
+| `robot/arrange.py` | Check every chord fits the wired grid and the felt clamp | Done |
+| `robot/schedule.py` | Events in beats -> actions in seconds | Done; pick timing (`ready` actions, `check_pick`) in progress |
+| `robot/play.py` | Command line + timing loop | Done |
+| `robot/hardware.py` | Dry-run and Pi backends | Done; strums go to the pick hand |
+| `robot/hwservo.py` | Lift servo through the Pi 5's hardware PWM | Done |
+| `robot/pick.py` | Pick hand: moteus capstan drive + lift | In progress |
+| `robot/pick_config.json` | Pick calibration measured on the guitar | Written by `robot/jog.py` |
+| `tests/` | Checks the rules in each file's docstring | Pick timing tests fail until `schedule.py` is done |
 | `bench/` | One-off hardware tests | Done |
 
-Each file you write starts with its rules in the docstring. The tests check
-exactly those rules, so read the docstring, then the test, then write the code.
+Each file starts with its rules in the docstring, and the tests check
+exactly those rules.
 
-## Suggested order
+## Running it
 
-1. `pip install -r requirements.txt`, then `pytest`. All 13 tests fail at
-   first: that's your to-do list.
-2. `arrange.positions_needed`: the shortest one. `pytest tests/test_arrange.py`
-3. `parse.parse_chart`: `pytest tests/test_parse.py`
-4. `schedule.schedule`: `pytest tests/test_schedule.py`
-5. `play.run_timeline`, then `python -m robot.play --dry-run`. This runs the
-   whole song on your laptop or the Pi, printing instead of moving.
-6. `python -m robot.play --list` prints every event and action, which helps
-   when a timing looks wrong.
-7. `hardware.PiHardware`: start with press, release and all_off. Use
-   `bench/solenoid_test.py` to check the wiring first.
+From the repo root, inside the venv:
+
+```
+python -m robot.play --dry-run songs/wonderwall.txt   print instead of moving (works on a laptop)
+python -m robot.play --list songs/wonderwall.txt      print every event and action
+python -m robot.play --no-pick songs/wonderwall.txt   chord hand only
+python -m robot.play --home --button songs/wonderwall.txt
+                                                      home the pick, wait for the start button, play
+pytest
+```
+
+Bench tests: `python -m bench.servo_test`, `python bench/bringup.py`.
+
+## Hardware
+
+- **Chord hand:** 5 uxcell JF-0826B 12 V solenoids (A2, D2, G2, A3, E3)
+  switched by IRLB8721 MOSFETs with hit-and-hold PWM, plus a felt clamp that
+  holds B and high e at fret 3. Pins are in `robot/config.py`.
+- **Pick hand:** an mj5208 motor with a moteus r4.11 controller (24 V, USB
+  to CAN-FD through an mjcanfd-usb-1x) turns a 15 mm drum that pulls the
+  carriage along a steel bar on braided line. An MG996R servo on GPIO 18
+  tips the pick up and down. It needs `dtoverlay=pwm` in
+  `/boot/firmware/config.txt`.
+- **Start button:** GPIO 25 to ground.
+- **Power order:** boot the Pi before switching on the 12 V; unplug the 12 V
+  first.
 
 ## Choices already made (change them if you disagree)
 
 - Strings are 0-5 from low E to high e, like a chord chart (`x32010` = C).
 - Beats count from 0. Bar 1 starts at beat 0.0.
 - A strum covers the lowest played string up to high e, so x strings are
-  skipped (D7 in the brief). No muting actuator.
+  skipped. No muting actuator.
 - A Mute releases every finger.
-- New chords are pressed `PRESS_S` before their beat; strums fire on the beat.
-
-## Pin budget
-
-The 8 basic open chords (C A G E D Am Em Dm) need 12 solenoid positions.
-Everything in `chords.py` needs 18. The Pi has 24 free GPIO pins once I2C
-(GPIO2 and GPIO3) is taken by the servo board, so no expander is needed.
+- New chords are pressed `PRESS_S` before their beat. Strums start
+  `STRUM_LEAD_S` before it, so the pick crosses the middle strings on the beat.
+- The pick never crosses a string outside its chord: a stroke drops a
+  string instead, and two strokes the same way get a lifted `ready` move
+  between them.
