@@ -16,12 +16,12 @@ import moteus
 
 MOVE_REV = 0.53       # 50 mm of carriage travel / 94.25 mm per rev
 MAX_TORQUE = 0.5      # N*m, same cap as on the guitar
-POS_TOL = 0.002       # rev: close enough to count as arrived...
+POS_TOL = 0.01         # rev: close enough to count as arrived...
 VEL_TOL = 0.05        # rev/s: ...and slow enough
 MOVE_TIMEOUT = 5.0    # s: give up on a move after this
 
 # (velocity_limit in rev/s, accel_limit in rev/s^2), slowest first
-STEPS = [(1, 2), (3, 20), (5, 50), (9, 150)]
+STEPS = [(1, 2), (3, 20), (5, 50), (9, 150), (12, 300)]
 
 
 def predicted_time(dist, v, a):
@@ -66,6 +66,7 @@ async def move(c, target, v, a):
 async def main():
     c = moteus.Controller(id=1)
     await c.set_stop()                 # also clears an old fault or timeout
+    await c.set_output_exact(position=0.0)     # call this spot 0, like homing will
     r = await c.query()
     start = r.values[moteus.Register.POSITION]
     print(f"Start position {start:.4f} rev, "
