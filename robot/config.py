@@ -1,6 +1,6 @@
 # Numbers you'll tune. Put measured values from the test rig here.
 
-PRESS_S = 0.12     # chords fire this long before their beat: >= 50 ms ahead of the strum's early start
+PRESS_S = 0.15     # chords fire this long before their beat: >= 50 ms ahead of the strum's early start
 LEAD_IN_S = 1.0    # quiet time before the first beat so the first chord can settle
 
 DEFAULT_SONG = "songs/demo.txt"
