@@ -30,6 +30,9 @@ from robot.hwservo import HwServo
 
 CONFIG_PATH = Path(__file__).with_name("pick_config.json")
 
+REPLY_TIMEOUT_S = 0.5   # longest wait for the motor to answer one command
+SETTLE_S = 0.05         # extra time after a move's predicted end
+
 # Placeholders until jog.py measures the real values on the guitar.
 DEFAULTS = {
     "sign": 1,                # +1 if +rev moves the carriage toward the high e, else -1
@@ -84,6 +87,7 @@ class PickHand:
         self.servo = None                # HwServo, made in start()
         self.level = None                # "clear" / "touch" / "play"
         self.stopped = True              # stop() sets this so moves in progress give up
+        self.target_mm = 0.0             # where the last move was sent
         self.done_at = 0.0               # when the last stroke will have finished
         self.busy = asyncio.Lock()       # one stroke or ready at a time
         self.loop = asyncio.new_event_loop()
@@ -100,6 +104,15 @@ class PickHand:
         future = asyncio.run_coroutine_threadsafe(coro, self.loop)
         future.add_done_callback(_print_error)
 
+    async def _send(self, command):
+        """Send one motor command. Gives up after REPLY_TIMEOUT_S, because a
+        reply that never comes would otherwise jam every later command."""
+        try:
+            return await asyncio.wait_for(command, timeout=REPLY_TIMEOUT_S)
+        except TimeoutError:
+            raise RuntimeError("lost contact with the motor: restart the program "
+                               "(no need to home again unless the 24 V was unplugged)")
+
     # ---------- units ----------
     def mm_to_rev(self, mm):
         """Carriage mm -> motor rev."""
@@ -113,19 +126,22 @@ class PickHand:
     def start(self):
         """Stop the motor (clears faults and timeouts), start the servo,
         lift the pick clear."""
-        self._wait(self.motor.set_stop())
+        self._wait(self._send(self.motor.set_stop()))
         self.servo = HwServo()
         self.lift("clear")
+        self.target_mm = self.position_mm()
         self.stopped = False
 
     def home(self):
         """The carriage is against the bass jaw tower: call this spot 0 mm."""
-        self._wait(self.motor.set_stop())
-        self._wait(self.motor.set_output_exact(position=0.0))
+        self._wait(self._send(self.motor.set_stop()))
+        self._wait(self._send(self.motor.set_output_exact(position=0.0)))
+        self.target_mm = 0.0
 
     def position_mm(self):
-        """Where the carriage is now, in mm."""
-        result = self._wait(self.motor.query())
+        """Where the carriage is now, in mm. The only call that needs the
+        motor to answer back, so songs never use it."""
+        result = self._wait(self._send(self.motor.query()))
         return self.rev_to_mm(result.values[moteus.Register.POSITION])
 
     def goto(self, mm, v=config.JOG_V, a=config.JOG_A, torque=config.JOG_TORQUE):
@@ -179,38 +195,27 @@ class PickHand:
     async def _goto(self, mm, v=config.STRUM_V, a=config.STRUM_A,
                     torque=config.MAX_TORQUE, wait=True):
         """Move the carriage to mm, kept inside the travel limits.
-        wait=False sends the move once and returns. wait=True resends it
-        every 10 ms until it's within ARRIVE_MM. Returns the position in mm."""
+        The move is sent once, without asking the motor to answer (lost
+        answers are what jammed the program). The motor finishes the move
+        by itself. wait=True sleeps until it should be there. Returns mm."""
+        if self.stopped:
+            return self.target_mm
         mm = max(self.cfg["travel_min_mm"], min(mm, self.cfg["travel_max_mm"]))
-        target = self.mm_to_rev(mm)
-        started = time.perf_counter()
+        distance = abs(mm - self.target_mm)
 
-        while not self.stopped:
-            command = self.motor.set_position(
-                position=target,
-                velocity=0.0,                # come to rest at the target
-                velocity_limit=v,
-                accel_limit=a,
-                maximum_torque=torque,
-                watchdog_timeout=math.nan,   # no 100 ms watchdog
-                query=True)
-            # A lost reply would otherwise wait forever and block every later command.
-            try:
-                result = await asyncio.wait_for(command, timeout=0.5)
-            except TimeoutError:
-                raise RuntimeError("no reply from the motor: is another program using it?")
+        await self._send(self.motor.set_position(
+            position=self.mm_to_rev(mm),
+            velocity=0.0,                # come to rest at the target
+            velocity_limit=v,
+            accel_limit=a,
+            maximum_torque=torque,
+            watchdog_timeout=math.nan,   # no 100 ms watchdog
+            query=False))                # no answer needed
+        self.target_mm = mm
 
-            fault = result.values[moteus.Register.FAULT]
-            if fault:
-                raise RuntimeError(f"moteus fault {fault}")
-
-            now_mm = self.rev_to_mm(result.values[moteus.Register.POSITION])
-            if not wait or abs(now_mm - mm) < config.ARRIVE_MM:
-                return now_mm
-            if time.perf_counter() - started > config.MOVE_TIMEOUT_S:
-                raise RuntimeError(f"didn't reach {mm:.1f} mm, stuck at {now_mm:.1f} mm")
-
-            await asyncio.sleep(0.01)
+        if wait:
+            await asyncio.sleep(travel_time(distance, v, a) + SETTLE_S)
+        return mm
 
     def stroke_span(self, direction, low, high):
         """(start_mm, end_mm) of a stroke. Down goes from just below string
@@ -240,9 +245,9 @@ class PickHand:
         a limp servo drops the pick onto the strings."""
         self.stopped = True
         try:
-            self._wait(self.motor.set_stop())
-        except TimeoutError:
-            print("pick: the motor didn't answer the stop. Unplug the 24 V!")
+            self._wait(self._send(self.motor.set_stop()))
+        except (RuntimeError, TimeoutError):
+            print("pick: couldn't send the stop. If the motor is still humming, unplug the 24 V.")
         if self.servo is not None:
             self.lift("clear")
 
