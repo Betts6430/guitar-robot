@@ -20,6 +20,7 @@ import json
 import math
 import threading
 import time
+import copy
 from pathlib import Path
 
 import moteus
@@ -43,16 +44,32 @@ DEFAULTS = {
 
 def load_config(path=CONFIG_PATH):
     """A copy of DEFAULTS, updated with the JSON file's values if it exists."""
+    pick_configs = copy.deepcopy(DEFAULTS)
+
+    if path.exists():
+        pick_configs.update(json.load(path))
+
+    return pick_configs
 
 
 def save_config(cfg, path=CONFIG_PATH):
     """Write cfg as JSON, indent=2 (jog.py calls this)."""
+    if path.exists():
+        json.dump(cfg, path, indent=2)
+        path.write("\n")
 
 
-def travel_time(dist_mm, v_rev_s, a_rev_s2):
-    """Seconds for a move of dist_mm that starts and ends at rest.
-    Same formula as bench/bringup.py after converting mm to rev
-    (config.MM_PER_REV). Real moves settle ~45 ms later at strum speeds."""
+def travel_time(d_mm, v, a):
+    """Seconds for a move of dist_mm that starts and ends at rest."""
+    if d_mm == 0:
+        return 0
+
+    d = abs(d_mm) / config.MM_PER_REV
+
+    if d > v * v / a:              # reaches top speed
+        return d / v + v / a
+    
+    return 2 * math.sqrt(d / a)    # never reaches top speed
 
 
 def _print_error(future):
@@ -84,9 +101,16 @@ class PickHand:
     # ---------- units ----------
     def mm_to_rev(self, mm):
         """Uses config.MM_PER_REV and cfg["sign"]."""
+        sign = self.cfg["sign"]
+
+        return sign * mm / config.MM_PER_REV
+
 
     def rev_to_mm(self, rev):
         """Inverse of mm_to_rev."""
+        sign = self.cfg["sign"]
+        
+        return sign * rev * config.MM_PER_REV
 
     # ---------- setup (these wait) ----------
     def start(self):
