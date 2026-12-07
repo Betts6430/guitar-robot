@@ -66,10 +66,8 @@ def travel_time(d_mm, v, a):
         return 0
 
     d = abs(d_mm) / config.MM_PER_REV
-
     if d > v * v / a:              # reaches top speed
         return d / v + v / a
-
     return 2 * math.sqrt(d / a)    # never reaches top speed
 
 
