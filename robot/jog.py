@@ -18,6 +18,7 @@ HELP = """
   a / d      move 0.5 mm toward the low E / high e
   A / D      move 5 mm
   g 30       go to 30 mm
+  x          free the motor so you can slide the carriage by hand
   w / s      tilt the servo +1 / -1 degree
   0 ... 5    this position is string N (0 = low E, 5 = high e)
   t / p / c  this servo angle is touch / play / clear
@@ -49,7 +50,7 @@ def main():
     cfg = load_config()
     limits = [cfg["travel_min_mm"], cfg["travel_max_mm"]]   # the ones that get saved
     cfg["travel_min_mm"] = -150.0                          # wide open while jogging
-    cfg["travel_max_mm"] = 150.0
+    cfg["travel_max_mm"] = 250.0
 
     pick = PickHand(cfg)       # pick.cfg is this same dict, so changes apply at once
     pick.start()
@@ -73,6 +74,9 @@ def main():
 
                 elif cmd.startswith("g "):
                     pick.goto(float(cmd[2:]))
+
+                elif cmd == "x":
+                    pick._wait(pick.motor.set_stop())   # motor goes free; any move takes hold again
 
                 elif cmd in ("w", "s"):
                     step = 1 if cmd == "w" else -1
