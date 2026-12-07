@@ -8,10 +8,16 @@ robot/pick_config.json straight away.
 While jogging, the travel limits are opened wide and the motor runs at low
 torque (config.JOG_TORQUE), so pushing against a tower does no harm. The
 limits you record with lo / hi are the ones songs use.
+
+If the motor stops answering, jog restarts itself. Everything you recorded
+is already saved, and the controller keeps its position, so carry on
+without homing again.
 """
+import os
+import sys
 import time
 
-from robot.pick import PickHand, load_config, save_config
+from robot.pick import LostContact, PickHand, load_config, save_config
 
 HELP = """
   h          home: push the carriage against the bass jaw tower first
@@ -54,8 +60,11 @@ def main():
 
     pick = PickHand(cfg)       # pick.cfg is this same dict, so changes apply at once
     pick.start()
-    print(HELP)
-    print("Push the carriage against the bass jaw tower, then type h.")
+    if "restarted" in sys.argv:
+        print("Restarted. Carry on where you were (? shows what's saved).")
+    else:
+        print(HELP)
+        print("Push the carriage against the bass jaw tower, then type h.")
 
     try:
         while True:
@@ -76,7 +85,7 @@ def main():
                     pick.goto(float(cmd[2:]))
 
                 elif cmd == "x":
-                    pick._wait(pick.motor.set_stop())   # motor goes free; any move takes hold again
+                    pick.free()
 
                 elif cmd in ("w", "s"):
                     step = 1 if cmd == "w" else -1
@@ -106,9 +115,9 @@ def main():
 
                 elif cmd in ("down", "up"):
                     pick.ready(cmd, 0, 5)
-                    time.sleep(0.5)        # the lifted move to the stroke's start
+                    time.sleep(1.0)        # the lifted move to the stroke's start
                     pick.strum(cmd, 0, 5)
-                    time.sleep(0.5)        # the stroke itself
+                    time.sleep(1.0)        # the stroke itself (slow while calibrating)
 
                 elif cmd == "?":
                     show(cfg, limits)
@@ -118,7 +127,13 @@ def main():
 
                 print(f"  at {pick.position_mm():.1f} mm, servo {pick.servo.angle:.0f} deg")
 
-            except (RuntimeError, TimeoutError, ValueError) as error:
+            except LostContact:
+                # A fresh program talks to the motor fine, so become one.
+                print("  lost contact with the motor: restarting jog (no need to home again)",
+                      flush=True)
+                os.execv(sys.executable, [sys.executable, "-m", "robot.jog", "restarted"])
+
+            except (RuntimeError, ValueError) as error:
                 print("  error:", error)
 
     finally:

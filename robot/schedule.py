@@ -58,14 +58,49 @@ def change_chord(current, frets, when):
     return actions, new
 
 
+def stroke_ends(direction, low, high):
+    '''Where a stroke starts and ends, as ("below", string) or ("above", string).'''
+    if direction == "down":
+        return ("below", low), ("above", high)
+    return ("above", high), ("below", low)
+
+
+def pick_actions(strums, strum_lead, stroke_s):
+    '''Strum actions for [time, direction, low, high] strums, moved strum_lead
+    early, plus ready actions wherever the pick has to move lifted.'''
+    if stroke_s is not None:
+        # An up stroke followed by a down stroke: both use the higher low string.
+        for before, after in zip(strums, strums[1:]):
+            if before[1] == "up" and after[1] == "down":
+                low = max(before[2], after[2])
+                before[2] = low
+                after[2] = low
+
+    actions = []
+    last_time = None
+    last_end = None
+    for t, direction, low, high in strums:
+        t = t - strum_lead
+        start, end = stroke_ends(direction, low, high)
+
+        if stroke_s is not None and start != last_end:
+            ready_time = 0.0 if last_time is None else last_time + stroke_s
+            actions.append((ready_time, "ready", direction, low, high))
+
+        actions.append((t, "strum", direction, low, high))
+        last_time = t
+        last_end = end
+
+    return actions
+
+
 def schedule(song, press_time=config.PRESS_S, lead_in=config.LEAD_IN_S,
              strum_lead=0.0, stroke_s=None):
     '''Turns a songs events into a sorted list of actions.
     strum_lead and stroke_s: see the pick hand rules at the top.'''
-    # TODO (pick hand): use strum_lead and stroke_s as the rules above say.
-    # Until then they're ignored, so strums land on the beat with no ready actions.
     current = set()
     actions = []
+    strums = []
 
     for event in song["events"]:
         t = beat_to_seconds(event[0], song["tempo"], lead_in)
@@ -78,16 +113,29 @@ def schedule(song, press_time=config.PRESS_S, lead_in=config.LEAD_IN_S,
 
         elif event_type == "strum":
             _, _, direction, low, high = event
-            actions.append((t, "strum", direction, low, high))
+            strums.append([t, direction, low, high])
 
         elif event_type == "mute":
             changes, current = change_chord(current, (None, None, None, None, None, None), t)
             actions += changes
 
+    actions += pick_actions(strums, strum_lead, stroke_s)
     return sorted(actions, key=action_order)
 
 
 def check_pick(actions, ready_s=config.READY_S):
     '''Raise ValueError if a ready action has less than ready_s seconds
     before the next strum. Say when, and how much time it had.'''
-    # TODO (pick hand)
+    for i, action in enumerate(actions):
+        if action[1] != "ready":
+            continue
+
+        for later in actions[i + 1:]:
+            if later[1] == "strum":
+                gap = later[0] - action[0]
+                if gap < ready_s:
+                    raise ValueError(
+                        f"the pick can't get ready in time at {action[0]:.2f} s: "
+                        f"{gap:.2f} s before the next strum, it needs {ready_s:.2f} s. "
+                        f"Try a slower tempo or a pattern with fewer repeated strokes.")
+                break

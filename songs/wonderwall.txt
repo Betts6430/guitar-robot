@@ -4,8 +4,9 @@
 title: Wonderwall
 tempo: 87
 beats_per_bar: 4
-# 16 steps = sixteenth notes. If the pick hand can't keep up, use: D . D U . U D U
-pattern: D . D . D . D U . U D . D U D U
+# 8 steps = eighth notes. The sixteenth-note version, D . D . D . D U . U D . D U D U,
+# is too fast for the pick hand at 87 BPM (check_pick refuses it).
+pattern: D . D U . U D U
 
 # Intro
 | Em7 | G-anchor | Dsus4 | A7sus4 |

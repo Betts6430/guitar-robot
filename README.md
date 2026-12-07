@@ -18,13 +18,14 @@ songs/wonderwall.txt --parse--> Song (events) --arrange--> checked --schedule-->
 | `robot/chords.py` | Chord name -> frets | Done |
 | `robot/parse.py` | Chord chart text -> events | Done |
 | `robot/arrange.py` | Check every chord fits the wired grid and the felt clamp | Done |
-| `robot/schedule.py` | Events in beats -> actions in seconds | Done; pick timing (`ready` actions, `check_pick`) in progress |
+| `robot/schedule.py` | Events in beats -> actions in seconds, plus the pick's `ready` moves | Done |
 | `robot/play.py` | Command line + timing loop | Done |
 | `robot/hardware.py` | Dry-run and Pi backends | Done; strums go to the pick hand |
 | `robot/hwservo.py` | Lift servo through the Pi 5's hardware PWM | Done |
-| `robot/pick.py` | Pick hand: moteus capstan drive + lift | In progress |
+| `robot/pick.py` | Pick hand: moteus capstan drive + lift | Done |
+| `robot/jog.py` | Calibrate the pick hand by typing commands | Done |
 | `robot/pick_config.json` | Pick calibration measured on the guitar | Written by `robot/jog.py` |
-| `tests/` | Checks the rules in each file's docstring | Pick timing tests fail until `schedule.py` is done |
+| `tests/` | Checks the rules in each file's docstring | All pass |
 | `bench/` | One-off hardware tests | Done |
 
 Each file starts with its rules in the docstring, and the tests check
@@ -40,10 +41,37 @@ python -m robot.play --list songs/wonderwall.txt      print every event and acti
 python -m robot.play --no-pick songs/wonderwall.txt   chord hand only
 python -m robot.play --home --button songs/wonderwall.txt
                                                       home the pick, wait for the start button, play
+python -m robot.jog                                   calibrate the pick hand (type ? for help)
 pytest
 ```
 
+Always name the song: `songs/demo.txt` (the default) uses chords the felt
+clamp blocks.
+
 Bench tests: `python -m bench.servo_test`, `python bench/bringup.py`.
+
+## If the motor stops answering
+
+Once in a while a reply from the moteus never arrives, and the moteus
+library can't recover inside the same program. `jog.py` restarts itself;
+anything else says "lost contact with the motor": run it again. The
+controller keeps its position while it has 24 V, so there's no need to home
+again. Songs never wait for a reply, so they keep playing through it.
+
+To make it rarer:
+
+```
+ip link show can0                      should say DOWN: the tools use ttyACM0, not both
+sudo ip link set can0 down             if it was UP
+systemctl is-active ModemManager       should not say active
+sudo systemctl disable --now ModemManager
+fuser -v /dev/ttyACM0                  only the program you're running
+cat /sys/bus/usb/devices/3-1/power/control    should say on (3-1 = the adapter's USB port)
+```
+
+The moteus has no CAN terminator of its own (the mjcanfd-usb-1x does). If
+you have a 120 ohm CAN terminator, plug it into the moteus's spare CAN port,
+and keep the CAN cable away from the motor and 24 V wires.
 
 ## Hardware
 

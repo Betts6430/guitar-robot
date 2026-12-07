@@ -8,7 +8,7 @@ class HwServo:
     """Servo through the Pi 5's hardware PWM (sysfs)."""
     PERIOD_NS = 20_000_000                  # 50 Hz
 
-    def __init__(self, chip=CHIP, channel=CHANNEL, min_us=500, max_us=2500):
+    def __init__(self, chip=CHIP, channel=CHANNEL, min_us=500, max_us=2500, angle=0.0):
         base = f"/sys/class/pwm/pwmchip{chip}"
         self.ch = f"{base}/pwm{channel}"
         if not os.path.isdir(self.ch):
@@ -16,7 +16,7 @@ class HwServo:
             time.sleep(0.2)                 # let the new files' permissions settle
         self.min_us, self.max_us = min_us, max_us
         self._w(f"{self.ch}/period", self.PERIOD_NS)
-        self.set_angle(0)
+        self.set_angle(angle)               # where the servo goes when the pulses start
         self._w(f"{self.ch}/enable", 1)
 
     def _w(self, path, value):

@@ -74,6 +74,14 @@ def travel_time(d_mm, v, a):
     return 2 * math.sqrt(d / a)    # never reaches top speed
 
 
+class LostContact(RuntimeError):
+    """The motor stopped answering. The moteus library can't recover from a
+    lost answer inside one program, but a fresh program talks to it fine."""
+    def __init__(self):
+        super().__init__("lost contact with the motor: restart the program (no need "
+                         "to home again unless the 24 V was unplugged)")
+
+
 def _print_error(future):
     """Nobody waits for a strum's result, so print its error instead of losing it."""
     if not future.cancelled() and future.exception() is not None:
@@ -88,7 +96,7 @@ class PickHand:
         self.level = None                # "clear" / "touch" / "play"
         self.stopped = True              # stop() sets this so moves in progress give up
         self.target_mm = 0.0             # where the last move was sent
-        self.done_at = 0.0               # when the last stroke will have finished
+        self.done_at = 0.0               # when the last move should have finished
         self.busy = asyncio.Lock()       # one stroke or ready at a time
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
@@ -96,8 +104,12 @@ class PickHand:
     # ---------- the background loop ----------
     def _wait(self, coro, timeout=5.0):
         """Run coro on the pick's loop and wait for its result.
-        Raises TimeoutError instead of hanging if it takes longer than timeout."""
-        return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout=timeout)
+        Raises LostContact instead of hanging if it takes longer than timeout."""
+        future = asyncio.run_coroutine_threadsafe(coro, self.loop)
+        try:
+            return future.result(timeout=timeout)
+        except TimeoutError:
+            raise LostContact()
 
     def _start(self, coro):
         """Run coro on the pick's loop and return at once."""
@@ -109,9 +121,8 @@ class PickHand:
         reply that never comes would otherwise jam every later command."""
         try:
             return await asyncio.wait_for(command, timeout=REPLY_TIMEOUT_S)
-        except TimeoutError:
-            raise RuntimeError("lost contact with the motor: restart the program "
-                               "(no need to home again unless the 24 V was unplugged)")
+        except asyncio.TimeoutError:
+            raise LostContact()
 
     # ---------- units ----------
     def mm_to_rev(self, mm):
@@ -127,7 +138,7 @@ class PickHand:
         """Stop the motor (clears faults and timeouts), start the servo,
         lift the pick clear."""
         self._wait(self._send(self.motor.set_stop()))
-        self.servo = HwServo()
+        self.servo = HwServo(angle=self.cfg["angle_clear"])   # starts clear, never dips
         self.lift("clear")
         self.target_mm = self.position_mm()
         self.stopped = False
@@ -137,6 +148,10 @@ class PickHand:
         self._wait(self._send(self.motor.set_stop()))
         self._wait(self._send(self.motor.set_output_exact(position=0.0)))
         self.target_mm = 0.0
+
+    def free(self):
+        """Stop the motor so the carriage slides by hand. Any move takes hold again."""
+        self._wait(self._send(self.motor.set_stop()))
 
     def position_mm(self):
         """Where the carriage is now, in mm. The only call that needs the
@@ -172,8 +187,7 @@ class PickHand:
                 await asyncio.sleep(config.LIFT_SETTLE_S)
 
             start, end = self.stroke_span(direction, low, high)
-            await self._goto(end, wait=False)
-            self.done_at = time.perf_counter() + config.STROKE_S
+            await self._goto(end, wait=False)    # _goto sets done_at
 
     async def _ready(self, direction, low, high):
         """Lift, move to the stroke's start, lower back to play."""
@@ -197,7 +211,8 @@ class PickHand:
         """Move the carriage to mm, kept inside the travel limits.
         The move is sent once, without asking the motor to answer (lost
         answers are what jammed the program). The motor finishes the move
-        by itself. wait=True sleeps until it should be there. Returns mm."""
+        by itself. done_at is when it should be there; wait=True sleeps
+        until then. Returns mm."""
         if self.stopped:
             return self.target_mm
         mm = max(self.cfg["travel_min_mm"], min(mm, self.cfg["travel_max_mm"]))
@@ -213,8 +228,10 @@ class PickHand:
             query=False))                # no answer needed
         self.target_mm = mm
 
+        move_s = travel_time(distance, v, a) + SETTLE_S
+        self.done_at = time.perf_counter() + move_s
         if wait:
-            await asyncio.sleep(travel_time(distance, v, a) + SETTLE_S)
+            await asyncio.sleep(move_s)
         return mm
 
     def stroke_span(self, direction, low, high):
@@ -246,7 +263,7 @@ class PickHand:
         self.stopped = True
         try:
             self._wait(self._send(self.motor.set_stop()))
-        except (RuntimeError, TimeoutError):
+        except RuntimeError:                     # LostContact is one
             print("pick: couldn't send the stop. If the motor is still humming, unplug the 24 V.")
         if self.servo is not None:
             self.lift("clear")
