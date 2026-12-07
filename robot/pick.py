@@ -44,19 +44,21 @@ DEFAULTS = {
 
 def load_config(path=CONFIG_PATH):
     """A copy of DEFAULTS, updated with the JSON file's values if it exists."""
-    pick_configs = copy.deepcopy(DEFAULTS)
+    cfg = copy.deepcopy(DEFAULTS)
 
     if path.exists():
-        pick_configs.update(json.load(path))
+        with open(path) as f:
+            cfg.update(json.load(f))
 
-    return pick_configs
+    return cfg
 
 
 def save_config(cfg, path=CONFIG_PATH):
     """Write cfg as JSON, indent=2 (jog.py calls this)."""
     if path.exists():
-        json.dump(cfg, path, indent=2)
-        path.write("\n")
+        with open(path) as f:
+            json.dump(cfg, f, indent=2)
+            f.write("\n")
 
 
 def travel_time(d_mm, v, a):
