@@ -90,9 +90,10 @@ class PickHand:
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
 
     # ---------- the background loop ----------
-    def _wait(self, coro):
-        """Run coro on the pick's loop and wait for its result."""
-        return asyncio.run_coroutine_threadsafe(coro, self.loop).result()
+    def _wait(self, coro, timeout=5.0):
+        """Run coro on the pick's loop and wait for its result.
+        Raises TimeoutError instead of hanging if it takes longer than timeout."""
+        return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout=timeout)
 
     def _start(self, coro):
         """Run coro on the pick's loop and return at once."""
@@ -185,7 +186,7 @@ class PickHand:
         started = time.perf_counter()
 
         while not self.stopped:
-            result = await self.motor.set_position(
+            command = self.motor.set_position(
                 position=target,
                 velocity=0.0,                # come to rest at the target
                 velocity_limit=v,
@@ -193,6 +194,11 @@ class PickHand:
                 maximum_torque=torque,
                 watchdog_timeout=math.nan,   # no 100 ms watchdog
                 query=True)
+            # A lost reply would otherwise wait forever and block every later command.
+            try:
+                result = await asyncio.wait_for(command, timeout=0.5)
+            except TimeoutError:
+                raise RuntimeError("no reply from the motor: is another program using it?")
 
             fault = result.values[moteus.Register.FAULT]
             if fault:
@@ -233,7 +239,10 @@ class PickHand:
         """Stop the motor and lift the pick clear. The servo stays powered:
         a limp servo drops the pick onto the strings."""
         self.stopped = True
-        self._wait(self.motor.set_stop())
+        try:
+            self._wait(self.motor.set_stop())
+        except TimeoutError:
+            print("pick: the motor didn't answer the stop. Unplug the 24 V!")
         if self.servo is not None:
             self.lift("clear")
 
